@@ -1,0 +1,29 @@
+# macOS system files
+.DS_Store
+
+# Editors and tooling
+.idea/
+.vscode/
+*.code-workspace
+
+# Environment & credentials
+.env
+.env.local
+.env.*.local
+
+# Dependencies
+node_modules/
+vendor/
+
+# Build artifacts
+dist/
+build/
+
+# WordPress generated content
+wp-content/uploads/
+wp-content/cache/
+
+# Logs
+*.log
+.phpcs-cache
+

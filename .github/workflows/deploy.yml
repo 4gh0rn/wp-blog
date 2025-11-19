@@ -54,6 +54,11 @@ jobs:
           set -euo pipefail
           PROJECT_DIR="$HOME/wp-blog"
           cd "$PROJECT_DIR"
+          if [ ! -f "compose.yml" ]; then
+            echo "Error: compose.yml not found in $PROJECT_DIR"
+            ls -la
+            exit 1
+          fi
           cat <<EOF > .env
           WP_DB_NAME=${WP_DB_NAME}
           WP_DB_USER=${WP_DB_USER}
@@ -71,6 +76,11 @@ jobs:
           set -e
           PROJECT_DIR="$HOME/wp-blog"
           cd "$PROJECT_DIR"
+          if [ ! -f "compose.yml" ]; then
+            echo "Error: compose.yml not found in $PROJECT_DIR"
+            ls -la
+            exit 1
+          fi
           COMPOSE_CMD="${{ steps.compose.outputs.cmd }}"
           $COMPOSE_CMD -f compose.yml pull || true
           $COMPOSE_CMD -f compose.yml down

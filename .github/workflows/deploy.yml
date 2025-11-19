@@ -1,0 +1,78 @@
+name: Deploy WordPress Blog
+
+on:
+  push:
+    branches: [main, master, deployment_wp]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    environment: production
+
+    steps:
+      - name: Prepare project directory
+        run: |
+          PROJECT_DIR="$HOME/wp-blog"
+          if [ ! -d "$PROJECT_DIR" ]; then
+            mkdir -p "$PROJECT_DIR"
+          fi
+          cd "$PROJECT_DIR"
+          if [ ! -d ".git" ]; then
+            git clone https://github.com/${{ github.repository }}.git .
+          else
+            git fetch origin
+            git reset --hard origin/${{ github.ref_name }}
+          fi
+
+      - name: Ensure Docker Compose
+        id: compose
+        run: |
+          set -e
+          if docker compose version >/dev/null 2>&1; then
+            echo "cmd=docker compose" >> "$GITHUB_OUTPUT"
+          elif command -v docker-compose >/dev/null 2>&1; then
+            echo "cmd=docker-compose" >> "$GITHUB_OUTPUT"
+          else
+            sudo curl -L "https://github.com/docker/compose/releases/download/v2.25.0/docker-compose-linux-x86_64" -o /usr/local/bin/docker-compose
+            sudo chmod +x /usr/local/bin/docker-compose
+            echo "cmd=docker-compose" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Render environment file
+        env:
+          WP_DB_NAME: ${{ vars.WP_DB_NAME || 'wordpress' }}
+          WP_DB_USER: ${{ vars.WP_DB_USER || 'wp_user' }}
+          WP_DB_PASSWORD: ${{ secrets.WP_DB_PASSWORD }}
+          WP_ADMIN_USER: ${{ vars.WP_ADMIN_USER || 'admin' }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+          WP_ADMIN_EMAIL: ${{ vars.WP_ADMIN_EMAIL || 'admin@example.com' }}
+          WP_SITE_URL: ${{ vars.WP_SITE_URL || 'http://localhost:8080' }}
+          WP_HOME_URL: ${{ vars.WP_HOME_URL || 'http://localhost:8080' }}
+          WP_DEBUG: ${{ vars.WP_DEBUG || 'false' }}
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="$HOME/wp-blog"
+          cd "$PROJECT_DIR"
+          cat <<EOF > .env
+          WP_DB_NAME=${WP_DB_NAME}
+          WP_DB_USER=${WP_DB_USER}
+          WP_DB_PASSWORD=${WP_DB_PASSWORD}
+          WP_ADMIN_USER=${WP_ADMIN_USER}
+          WP_ADMIN_PASSWORD=${WP_ADMIN_PASSWORD}
+          WP_ADMIN_EMAIL=${WP_ADMIN_EMAIL}
+          WP_SITE_URL=${WP_SITE_URL}
+          WP_HOME_URL=${WP_HOME_URL}
+          WP_DEBUG=${WP_DEBUG}
+          EOF
+
+      - name: Deploy containers
+        run: |
+          set -e
+          PROJECT_DIR="$HOME/wp-blog"
+          cd "$PROJECT_DIR"
+          COMPOSE_CMD="${{ steps.compose.outputs.cmd }}"
+          $COMPOSE_CMD -f compose.yml pull || true
+          $COMPOSE_CMD -f compose.yml down
+          $COMPOSE_CMD -f compose.yml up -d --build
+          docker image prune -f
